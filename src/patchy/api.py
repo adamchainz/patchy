@@ -171,15 +171,14 @@ def _get_source(func: Callable[..., Any]) -> str:
 
 
 def _class_name(func: Callable[..., Any]) -> str | None:
-    split_name = func.__qualname__.split(".")
-    try:
-        class_name = split_name[-2]
-    except IndexError:
-        return None
-    else:
-        if class_name == "<locals>":
-            return None
-        return class_name
+    parts = func.__qualname__.split(".")
+    i = len(parts) - 2
+    while i >= 0:
+        if parts[i] == "<locals>":
+            i -= 2
+        else:
+            return parts[i]
+    return None
 
 
 def _mangle_name(class_name: str, name: str) -> str:
