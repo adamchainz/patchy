@@ -213,10 +213,10 @@ def _set_source(func: Callable[..., Any], func_source: str) -> None:
         Wrap the new function in a __patchy_freevars__ method that provides all
         freevars of the original function.
 
-        Because the new function must use exectaly the same freevars as the
-        original, also append to the new function with a body of code to force
-        use of those freevars (in the case the the patch drops use of any
-        freevars):
+        Because the new function must use exactly the same freevars as the
+        original, also append an unreachable block to the new function to force
+        use of those freevars (in the case that the patch drops use of any
+        freevars) without evaluating them at runtime:
 
         def __patchy_freevars__():
             eg_free_var_spam = object()  <- added in wrapper
@@ -224,24 +224,27 @@ def _set_source(func: Callable[..., Any], func_source: str) -> None:
 
             def patched_func():
                 return some_global(eg_free_var_ham)
-                eg_free_var_spam         <- appended to new func body
-                eg_free_var_ham          <- appended to new func body
+                if False:                <- appended to new func body
+                    eg_free_var_spam
+                    eg_free_var_ham
 
             return patched_func
         """
         _def = "def __patchy_freevars__():"
         fvs = func.__code__.co_freevars
         fv_body = [f"    {fv} = object()" for fv in fvs]
-        fv_force_use_body = [f"    {fv}" for fv in fvs]
-        if fv_force_use_body:
-            fv_force_use_ast = _parse("\n".join([_def] + fv_force_use_body))
-            fv_force_use = fv_force_use_ast.body[0].body  # type: ignore [attr-defined]
-        else:
-            fv_force_use = []
         _ast = _parse(func_source).body[0]
         assert isinstance(_ast, (ast.FunctionDef, ast.AsyncFunctionDef))
         _replace_defaults(_ast)
-        _ast.body = _ast.body + fv_force_use
+        if fvs:
+            fv_force_use: ast.stmt = ast.If(
+                test=ast.Constant(False),
+                body=[ast.Expr(ast.Name(id=fv, ctx=ast.Load())) for fv in fvs],
+                orelse=[],
+            )
+            ast.copy_location(fv_force_use, _ast.body[-1])
+            ast.fix_missing_locations(fv_force_use)
+            _ast.body.append(fv_force_use)
         return _def, _ast, fv_body
 
     def _replace_defaults(
