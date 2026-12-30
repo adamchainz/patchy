@@ -182,6 +182,14 @@ def _class_name(func: Callable[..., Any]) -> str | None:
         return class_name
 
 
+def _mangle_name(class_name: str, name: str) -> str:
+    if name.startswith("__") and not name.endswith("__"):
+        stripped = class_name.lstrip("_")
+        if stripped:
+            return f"_{stripped}{name}"
+    return name
+
+
 def _set_source(func: Callable[..., Any], func_source: str) -> None:
     # Fetch the actual function we are changing
     real_func = _get_real_func(func)
@@ -299,7 +307,7 @@ def _set_source(func: Callable[..., Any], func_source: str) -> None:
                 arg.annotation = None
         func_ast.returns = None
 
-    def _process_method() -> ast.Module:
+    def _process_method(class_name: str) -> ast.Module:
         """
         Wrap the new method in a class to ensure the same mangling as would
         have been performed on the original method:
@@ -320,7 +328,8 @@ def _set_source(func: Callable[..., Any], func_source: str) -> None:
             else f"    global {class_name}\n"
         )
         class_src = f"{_global}    class {class_name}(object):\n        pass"
-        ret = f"    return {class_name}.{func.__name__}"
+        attr_name = _mangle_name(class_name, func.__name__)
+        ret = f"    return {class_name}.{attr_name}"
         to_parse = "\n".join([_def] + fv_body + [class_src, ret])
         new_source = _parse(to_parse)
         new_source.body[0].body[-2].body[0] = _ast  # type: ignore [attr-defined]
@@ -337,7 +346,7 @@ def _set_source(func: Callable[..., Any], func_source: str) -> None:
         return new_source
 
     if class_name:
-        new_source = _process_method()
+        new_source = _process_method(class_name)
     else:
         new_source = _process_function()
 

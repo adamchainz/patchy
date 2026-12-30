@@ -640,6 +640,75 @@ def test_patch_instancemethod_mangled():
     assert Artist().method() == "Cheese on toast"
 
 
+def test_patch_private_mangled_method():
+    class Artist:
+        def __mangled_name(self, v: str) -> str:
+            return v + " on toast"
+
+        def method(self) -> str:
+            return self.__mangled_name("Chalk")
+
+    assert Artist().method() == "Chalk on toast"
+
+    patchy.patch(
+        Artist._Artist__mangled_name,  # type: ignore [attr-defined]
+        """\
+        @@ -1,2 +1,2 @@
+         def __mangled_name(self, v: str) -> str:
+        -    return v + " on toast"
+        +    return v + " on crackers"
+        """,
+    )
+
+    assert Artist().method() == "Chalk on crackers"
+
+
+def test_patch_private_mangled_method_leading_underscore_class():
+    class _Artist:
+        def __mangled_name(self, v: str) -> str:
+            return v + " on toast"
+
+        def method(self) -> str:
+            return self.__mangled_name("Chalk")
+
+    assert _Artist().method() == "Chalk on toast"
+
+    patchy.patch(
+        _Artist._Artist__mangled_name,  # type: ignore [attr-defined]
+        """\
+        @@ -1,2 +1,2 @@
+         def __mangled_name(self, v: str) -> str:
+        -    return v + " on toast"
+        +    return v + " on crackers"
+        """,
+    )
+
+    assert _Artist().method() == "Chalk on crackers"
+
+
+def test_patch_private_mangled_method_underscore_only_class():
+    class _:
+        def __mangled_name(self, v: str) -> str:
+            return v + " on toast"
+
+        def method(self) -> str:
+            return self.__mangled_name("Chalk")
+
+    assert _().method() == "Chalk on toast"
+
+    patchy.patch(
+        _.__mangled_name,
+        """\
+        @@ -1,2 +1,2 @@
+         def __mangled_name(self, v: str) -> str:
+        -    return v + " on toast"
+        +    return v + " on crackers"
+        """,
+    )
+
+    assert _().method() == "Chalk on crackers"
+
+
 def test_patch_instancemethod_mangled_freevars():
     def _Artist__mangled_name(v: str) -> str:
         return v + " on "
