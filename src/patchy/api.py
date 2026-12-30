@@ -36,10 +36,12 @@ def unpatch(func: Callable[..., Any] | str, patch_text: str) -> None:
 
 
 def replace(
-    func: Callable[..., Any],
+    func: Callable[..., Any] | str,
     expected_source: str | None,
     new_source: str,
 ) -> None:
+    if isinstance(func, str):
+        func = cast(Callable[..., Any], resolve_name(func))
     if expected_source is not None:
         expected_source = dedent(expected_source)
         current_source = _get_source(func)
