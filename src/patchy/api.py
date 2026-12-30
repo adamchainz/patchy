@@ -235,6 +235,9 @@ def _set_source(func: Callable[..., Any], func_source: str) -> None:
         fv_body = [f"    {fv} = object()" for fv in fvs]
         _ast = _parse(func_source).body[0]
         assert isinstance(_ast, (ast.FunctionDef, ast.AsyncFunctionDef))
+        # Strip decorators so they are not re-executed at patch time; only the
+        # compiled code object is transplanted onto the original function.
+        _ast.decorator_list = []
         _replace_defaults(_ast)
         if fvs:
             fv_force_use: ast.stmt = ast.If(
