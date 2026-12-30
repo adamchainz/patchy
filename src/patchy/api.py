@@ -5,6 +5,7 @@ import inspect
 import linecache
 from collections.abc import Callable
 from functools import wraps
+from pkgutil import resolve_name
 from textwrap import dedent
 from types import CodeType, TracebackType
 from typing import Any, TypeVar, cast
@@ -16,8 +17,6 @@ from .cache import PatchingCache
 
 if True:
     import __future__
-
-from pkgutil import resolve_name as pkgutil_resolve_name
 
 __all__ = ("patch", "mc_patchface", "unpatch", "replace", "temp_patch")
 
@@ -87,7 +86,7 @@ def _do_patch(
     forwards: bool,
 ) -> None:
     if isinstance(func, str):
-        func = cast(Callable[..., Any], pkgutil_resolve_name(func))
+        func = cast(Callable[..., Any], resolve_name(func))
     source = _get_source(func)
     patch_text = dedent(patch_text)
 
