@@ -239,6 +239,7 @@ def _set_source(func: Callable[..., Any], func_source: str) -> None:
         # compiled code object is transplanted onto the original function.
         _ast.decorator_list = []
         _replace_defaults(_ast)
+        _strip_annotations(_ast)
         if fvs:
             fv_force_use: ast.stmt = ast.If(
                 test=ast.Constant(False),
@@ -274,6 +275,29 @@ def _set_source(func: Callable[..., Any], func_source: str) -> None:
             )
             for default in args.kw_defaults
         ]
+
+    def _strip_annotations(
+        func_ast: ast.FunctionDef | ast.AsyncFunctionDef,
+    ) -> None:
+        """
+        Strip parameter and return annotations. Only the code object of the new
+        function is transplanted onto the original function, so recompiled
+        annotations are discarded and the original ones remain in use. On
+        Python < 3.14 without ``from __future__ import annotations``, eager
+        annotation expressions may refer to names unavailable at patch time,
+        such as class attributes or enclosing function locals.
+        """
+        args = func_ast.args
+        for arg in (
+            *args.posonlyargs,
+            *args.args,
+            *args.kwonlyargs,
+            args.vararg,
+            args.kwarg,
+        ):
+            if arg is not None:
+                arg.annotation = None
+        func_ast.returns = None
 
     def _process_method() -> ast.Module:
         """

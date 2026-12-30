@@ -1056,6 +1056,48 @@ def test_patch_closure_default_value_preserved():
     assert paint("Charcoal") == "Charcoal!"
 
 
+def test_patch_class_scoped_annotations(tmp_path):
+    (tmp_path / "class_scoped_annotations.py").write_text(
+        dedent(
+            """\
+        class Artist:
+            Medium = str
+
+            def paint(
+                self,
+                pos: Medium,
+                /,
+                arg: Medium,
+                *args: Medium,
+                kw: Medium = "Chalk",
+                **kwargs: Medium,
+            ) -> Medium:
+                return pos + arg + "".join(args) + kw + "".join(kwargs.values())
+        """
+        )
+    )
+    sys.path.insert(0, str(tmp_path))
+    try:
+        from class_scoped_annotations import Artist
+    finally:
+        sys.path.pop(0)
+
+    assert Artist().paint("a", "b", "c", kw="d", extra="e") == "abcde"
+
+    patchy.patch(
+        Artist.paint,
+        """\
+        @@ -9,2 +9,2 @@
+         ) -> Medium:
+        -    return pos + arg + "".join(args) + kw + "".join(kwargs.values())
+        +    return (pos + arg + "".join(args) + kw + "".join(kwargs.values())).upper()
+        """,
+    )
+
+    assert Artist().paint("a", "b", "c", kw="d", extra="e") == "ABCDE"
+    assert Artist.paint.__annotations__["return"] is str
+
+
 def test_patch_future_python(tmp_path):
     (tmp_path / "future_user.py").write_text(
         dedent(
