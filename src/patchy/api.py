@@ -10,7 +10,7 @@ from textwrap import dedent
 from threading import RLock
 from types import CodeType, TracebackType
 from typing import Any, TypeVar, cast
-from weakref import WeakKeyDictionary
+from weakref import WeakKeyDictionary, WeakValueDictionary
 
 from unipatch import HunkApplyError, PatchError, apply_patch
 
@@ -218,7 +218,7 @@ def _set_source(func: Callable[..., Any], func_source: str) -> None:
     # Compile with a per-function virtual filename, under which the patched
     # source is stored in linecache below. Line numbers relative to the
     # patched source then match, so tools show the right lines.
-    filename = f"<patchy: {func.__module__}.{func.__qualname__}>"
+    filename = _get_filename(func)
 
     class_name = _class_name(func)
 
@@ -386,6 +386,7 @@ def _set_source(func: Callable[..., Any], func_source: str) -> None:
     # Store the modified source. This used to be attached to the function but
     # that is a bit naughty
     _source_map[func] = func_source
+    _filename_map[filename] = func
     # Store the modified source in linecache, under the virtual filename, so
     # tools that read source through it, like tracebacks, pdb, and
     # inspect.getsource(), show it. Done the same way as doctest and timeit.
@@ -396,6 +397,30 @@ def _set_source(func: Callable[..., Any], func_source: str) -> None:
         func_source.splitlines(keepends=True),
         filename,
     )
+
+
+# Maps virtual filenames to the functions using them
+_filename_map: WeakValueDictionary[str, Callable[..., Any]] = WeakValueDictionary()
+
+
+def _get_filename(func: Callable[..., Any]) -> str:
+    """
+    Return the virtual filename for a function: the one it already has, if
+    previously patched, or one not in use by any other live function. Different
+    functions can share a qualified name, such as closures created by several
+    calls to the same function, in which case a numeric suffix is added.
+    """
+    current = func.__code__.co_filename
+    if _filename_map.get(current) is func:
+        return current
+
+    name = f"{func.__module__}.{func.__qualname__}"
+    filename = f"<patchy: {name}>"
+    number = 1
+    while filename in _filename_map:
+        number += 1
+        filename = f"<patchy: {name} #{number}>"
+    return filename
 
 
 def _get_real_func(func: Callable[..., Any]) -> Callable[..., Any]:
