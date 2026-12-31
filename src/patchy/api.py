@@ -7,6 +7,7 @@ from collections.abc import Callable
 from functools import wraps
 from pkgutil import resolve_name
 from textwrap import dedent
+from threading import RLock
 from types import CodeType, TracebackType
 from typing import Any, TypeVar, cast
 from weakref import WeakKeyDictionary
@@ -58,9 +59,17 @@ class temp_patch:
     def __init__(self, func: Callable[..., Any] | str, patch_text: str) -> None:
         self.func = func
         self.patch_text = patch_text
+        # Count overlapping uses, such as concurrent calls of a decorated
+        # function, to patch only on the first entry and unpatch only on the
+        # last exit.
+        self._active = 0
+        self._lock = RLock()
 
     def __enter__(self) -> None:
-        patch(self.func, self.patch_text)
+        with self._lock:
+            if self._active == 0:
+                patch(self.func, self.patch_text)
+            self._active += 1
 
     def __exit__(
         self,
@@ -68,7 +77,10 @@ class temp_patch:
         exc_val: BaseException | None,
         exc_tb: TracebackType | None,
     ) -> None:
-        unpatch(self.func, self.patch_text)
+        with self._lock:
+            self._active -= 1
+            if self._active == 0:
+                unpatch(self.func, self.patch_text)
 
     def __call__(self, decorable: AnyFunc) -> AnyFunc:
         if inspect.iscoroutinefunction(decorable):
