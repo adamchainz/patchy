@@ -220,6 +220,12 @@ Decorator example, using the same ``sample`` and ``patch_text``:
 
     print(my_func())  # prints True
 
+Uses of the same ``temp_patch`` object may overlap, such as when a decorated
+function is recursive, or is called concurrently from several threads or async
+tasks. The patch is applied when the first use starts and unapplied when the
+last one ends. In the meantime, all code in the process sees the patched
+function.
+
 
 ``replace(func, expected_source, new_source)``
 ----------------------------------------------

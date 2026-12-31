@@ -5,6 +5,8 @@ import inspect
 import sys
 from textwrap import dedent
 
+import pytest
+
 import patchy.api
 
 
@@ -101,3 +103,76 @@ def test_patch_by_path(tmp_path):
         sys.path.pop(0)
 
     assert Foo().sample() == 1
+
+
+def test_decorator_recursive():
+    def sample() -> int:
+        return 3456
+
+    assert sample() == 3456
+
+    @patchy.temp_patch(
+        sample,
+        """\
+        @@ -1,2 +1,2 @@
+         def sample() -> int:
+        -    return 3456
+        +    return 7890
+        """,
+    )
+    def decorated(depth: int) -> None:
+        assert sample() == 7890
+        if depth:
+            decorated(depth - 1)
+        assert sample() == 7890
+
+    decorated(2)
+    assert sample() == 3456
+
+
+def test_decorator_async_concurrent():
+    def sample() -> int:
+        return 3456
+
+    assert sample() == 3456
+
+    @patchy.temp_patch(
+        sample,
+        """\
+        @@ -1,2 +1,2 @@
+         def sample() -> int:
+        -    return 3456
+        +    return 7890
+        """,
+    )
+    async def decorated(ticks: int) -> int:
+        for _ in range(ticks):
+            await asyncio.sleep(0)
+        return sample()
+
+    async def main() -> list[int]:
+        return list(await asyncio.gather(decorated(1), decorated(3), decorated(2)))
+
+    assert asyncio.run(main()) == [7890, 7890, 7890]
+    assert sample() == 3456
+
+
+def test_failed_patch_can_be_retried():
+    def sample() -> int:
+        return 1234
+
+    temp_patch = patchy.temp_patch(
+        sample,
+        """\
+        @@ -1,2 +1,2 @@
+         def sample() -> int:
+        -    return 5678
+        +    return 9012
+        """,
+    )
+
+    for _ in range(2):
+        with pytest.raises(ValueError, match="Could not apply the patch"), temp_patch:
+            pass  # pragma: no cover
+
+    assert sample() == 1234
