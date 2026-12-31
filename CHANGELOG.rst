@@ -24,6 +24,10 @@ Unreleased
 
   `PR #642 <https://github.com/adamchainz/patchy/pull/642>`__.
 
+* Fix patching private (double-underscore mangled) methods on classes.
+
+  `PR #643 <https://github.com/adamchainz/patchy/pull/643>`__.
+
 3.1.0 (2026-08-22)
 ------------------
 
