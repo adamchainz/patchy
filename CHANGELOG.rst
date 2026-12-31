@@ -28,6 +28,10 @@ Unreleased
 
   `PR #643 <https://github.com/adamchainz/patchy/pull/643>`__.
 
+* Preserve enclosing class name mangling when patching nested functions defined inside class methods.
+
+  `PR #644 <https://github.com/adamchainz/patchy/pull/644>`__.
+
 3.1.0 (2026-08-22)
 ------------------
 

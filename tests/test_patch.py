@@ -709,6 +709,33 @@ def test_patch_private_mangled_method_underscore_only_class():
     assert _().method() == "Chalk on crackers"
 
 
+def test_patch_nested_function_in_method_mangled():
+    class Artist:
+        def __init__(self) -> None:
+            self.__medium = "Chalk"
+
+        def make_getter(self) -> Callable[[], str]:
+            def getter() -> str:
+                return self.__medium + " on toast"
+
+            return getter
+
+    getter = Artist().make_getter()
+    assert getter() == "Chalk on toast"
+
+    patchy.patch(
+        getter,
+        """\
+        @@ -1,2 +1,2 @@
+         def getter() -> str:
+        -    return self.__medium + " on toast"
+        +    return self.__medium + " on crackers"
+        """,
+    )
+
+    assert getter() == "Chalk on crackers"
+
+
 def test_patch_instancemethod_mangled_freevars():
     def _Artist__mangled_name(v: str) -> str:
         return v + " on "
