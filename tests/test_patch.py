@@ -1637,3 +1637,102 @@ def test_linecache_same_qualname():
     assert sample2.__code__.co_filename == f"<patchy: {base}.sample #2>"
     assert "return 1\n" in inspect.getsource(sample2)
     assert sample2() == 1
+
+
+def test_patch_multiline_strings():
+    """The contents of multi-line strings are not dedented."""
+
+    class Artist:
+        def method(self, name: str) -> tuple[str, ...]:
+            """
+            Docstring
+            """
+            plain = """
+            plain
+        less
+none
+            """
+            formatted = f"""
+            {name + f"{name}"}
+            """
+            concatenated = (
+                "a"
+                "b"
+            )  # fmt: skip
+            # Comment
+            return plain, formatted, concatenated, "Chalk"
+
+    before = Artist().method("x")
+    assert before[-1] == "Chalk"
+
+    patch_text = """\
+        @@ -1,4 +1,4 @@
+         def method(self, name: str) -> tuple[str, ...]:
+             \"""
+        -    Docstring
+        +    New docstring
+             \"""
+        @@ -13,6 +13,6 @@
+             concatenated = (
+                 "a"
+                 "b"
+             )  # fmt: skip
+             # Comment
+        -    return plain, formatted, concatenated, "Chalk"
+        +    return plain, formatted, concatenated, "Cheese"
+        """
+    patchy.patch(Artist.method, patch_text)
+    assert Artist().method("x") == (*before[:-1], "Cheese")
+
+    patchy.unpatch(Artist.method, patch_text)
+    assert Artist().method("x") == before
+
+
+def test_patch_inside_multiline_string():
+    class Greeter:
+        def greet(self) -> str:
+            return """
+            Hello
+            """
+
+    assert Greeter().greet() == "\n            Hello\n            "
+
+    patchy.patch(
+        Greeter.greet,
+        """\
+        @@ -2,2 +2,2 @@
+             return \"""
+        -            Hello
+        +            Goodbye
+        """,
+    )
+
+    assert Greeter().greet() == "\n            Goodbye\n            "
+
+
+def test_patch_docstring_trailing_comment():
+    """Docstrings are dedented even when followed by a comment."""
+
+    class Artist:
+        def method(self) -> str:
+            """
+            Docstring
+            """  # comment
+            return "Chalk"
+
+    assert Artist().method() == "Chalk"
+
+    patchy.patch(
+        Artist.method,
+        """\
+        @@ -1,5 +1,5 @@
+         def method(self) -> str:
+             \"""
+             Docstring
+             \"""  # comment
+        -    return "Chalk"
+        +    return "Cheese"
+        """,
+    )
+
+    assert Artist().method() == "Cheese"

@@ -58,6 +58,12 @@ Unreleased
 
   `PR #649 <https://github.com/adamchainz/patchy/pull/649>`__.
 
+* Preserve the contents of multi-line strings when patching nested functions and methods.
+  Previously, the indentation removed from the function was also removed from its strings, and strings with less indented contents caused an ``IndentationError``.
+  Patches that include lines from inside such strings, other than docstrings, now need to use the original indentation.
+
+  `PR #650 <https://github.com/adamchainz/patchy/pull/650>`__.
+
 3.1.0 (2026-08-22)
 ------------------
 
