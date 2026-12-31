@@ -44,7 +44,7 @@ Unreleased
 * Support overlapping uses of the same ``temp_patch()`` object, such as concurrent or recursive calls of a decorated function.
   The patch is now applied when the first use starts and unapplied when the last one ends, where previously the second use raised ``ValueError``.
 
-  `PR #646 <https://github.com/adamchainz/patchy/pull/646>`__.
+  `PR #647 <https://github.com/adamchainz/patchy/pull/647>`__.
 
 3.1.0 (2026-08-22)
 ------------------
