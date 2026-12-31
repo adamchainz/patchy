@@ -32,6 +32,10 @@ Unreleased
 
   `PR #644 <https://github.com/adamchainz/patchy/pull/644>`__.
 
+* Support decorating ``async def`` functions with ``temp_patch()``.
+
+  `PR #645 <https://github.com/adamchainz/patchy/pull/645>`__.
+
 3.1.0 (2026-08-22)
 ------------------
 

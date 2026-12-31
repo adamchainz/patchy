@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+import inspect
 import sys
 from textwrap import dedent
 
@@ -41,6 +43,32 @@ def test_decorator():
 
     assert sample() == 3456
     assert decorated() == 42
+    assert sample() == 3456
+
+
+def test_decorator_async():
+    def sample() -> int:
+        return 3456
+
+    patch_text = """\
+        @@ -1,2 +1,2 @@
+         def sample() -> int:
+        -    return 3456
+        +    return 7890
+        """
+
+    @patchy.temp_patch(sample, patch_text)
+    async def decorated() -> int:
+        assert sample() == 7890
+        await asyncio.sleep(0)
+        assert sample() == 7890
+        return 42
+
+    assert inspect.iscoroutinefunction(decorated)
+    assert sample() == 3456
+    coro = decorated()
+    assert sample() == 3456
+    assert asyncio.run(coro) == 42
     assert sample() == 3456
 
 

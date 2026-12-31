@@ -71,6 +71,15 @@ class temp_patch:
         unpatch(self.func, self.patch_text)
 
     def __call__(self, decorable: AnyFunc) -> AnyFunc:
+        if inspect.iscoroutinefunction(decorable):
+
+            @wraps(decorable)
+            async def async_wrapper(*args: Any, **kwargs: Any) -> Any:
+                with self:
+                    return await decorable(*args, **kwargs)
+
+            return cast(AnyFunc, async_wrapper)
+
         @wraps(decorable)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             with self:
