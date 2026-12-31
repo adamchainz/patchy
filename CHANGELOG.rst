@@ -46,6 +46,11 @@ Unreleased
 
   `PR #647 <https://github.com/adamchainz/patchy/pull/647>`__.
 
+* Use distinct virtual filenames for patched functions that share a qualified name, such as closures created by several calls to the same function.
+  This change fixes tracebacks, ``inspect.getsource()``, and other tools showing the source of the most recently patched one for all of them.
+
+  `PR #648 <https://github.com/adamchainz/patchy/pull/648>`__.
+
 3.1.0 (2026-08-22)
 ------------------
 

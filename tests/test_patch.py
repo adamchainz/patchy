@@ -1594,3 +1594,46 @@ def test_patch_contextmanager():
 
     with sample() as value:
         assert value == __name__ + "!"
+
+
+def test_linecache_same_qualname():
+    """Functions sharing a qualified name get separate linecache entries."""
+
+    def make_sample() -> Callable[[], int]:
+        def sample() -> int:
+            return 1
+
+        return sample
+
+    def make_patch(value: int) -> str:
+        return dedent(
+            f"""\
+            @@ -1,2 +1,2 @@
+             def sample() -> int:
+            -    return 1
+            +    return {value}
+            """
+        )
+
+    sample1 = make_sample()
+    sample2 = make_sample()
+    sample3 = make_sample()
+    assert sample1() == 1
+
+    patchy.patch(sample1, make_patch(9001))
+    patchy.patch(sample2, make_patch(9002))
+    patchy.patch(sample3, make_patch(9003))
+
+    base = f"{__name__}.test_linecache_same_qualname.<locals>.make_sample.<locals>"
+    assert sample1.__code__.co_filename == f"<patchy: {base}.sample>"
+    assert sample2.__code__.co_filename == f"<patchy: {base}.sample #2>"
+    assert sample3.__code__.co_filename == f"<patchy: {base}.sample #3>"
+    assert "return 9001" in inspect.getsource(sample1)
+    assert "return 9002" in inspect.getsource(sample2)
+    assert "return 9003" in inspect.getsource(sample3)
+
+    # Filenames are stable across further changes
+    patchy.unpatch(sample2, make_patch(9002))
+    assert sample2.__code__.co_filename == f"<patchy: {base}.sample #2>"
+    assert "return 1\n" in inspect.getsource(sample2)
+    assert sample2() == 1
