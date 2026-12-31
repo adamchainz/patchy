@@ -103,6 +103,7 @@ The standard library function ``inspect.getsource()`` is used to retrieve the so
 Because nothing tends to poke around at code objects apart from dodgy hacks like this, you don’t need to worry about chasing any references that may exist to the function, unlike ``mock.patch``.
 
 A little special treatment is given to ``instancemethod``, ``classmethod``, and ``staticmethod`` objects to make sure the underlying function is what gets patched and that you don't have to worry about the details.
+Similarly, for functions wrapped by decorators that use ``functools.wraps()``, the innermost function is patched and the decorators stay in place.
 
 
 API
