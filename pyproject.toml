@@ -39,7 +39,6 @@ urls = { Changelog = "https://github.com/adamchainz/patchy/blob/main/CHANGELOG.r
 [dependency-groups]
 test = [
   "coverage[toml]",
-  "pkgutil-resolve-name; python_version<'3.9'",
   "pytest>=9",
   "pytest-randomly",
 ]
