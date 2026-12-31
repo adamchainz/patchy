@@ -89,7 +89,7 @@ Why not?
 There are of course a lot of reasons against:
 
 * If you have a patch file, why not just fork the library and apply it?
-* At least with monkey-patching you know what end up with, rather than having
+* At least with monkey-patching you know what you end up with, rather than having
   the changes being done at runtime to source that may have changed.
 
 All are valid arguments. However once in a while this might be the right
@@ -99,7 +99,7 @@ solution.
 How?
 ====
 
-The standard library function ``inspect.getsource()`` is used to retrieve the source code of the function, the patch is applied in-memory with `unipatch <https://pypi.org/project/unipatch/>`__, the code is recompiled, and the function’s code object is replaced the new one.
+The standard library function ``inspect.getsource()`` is used to retrieve the source code of the function, the patch is applied in-memory with `unipatch <https://pypi.org/project/unipatch/>`__, the code is recompiled, and the function’s code object is replaced with the new one.
 Because nothing tends to poke around at code objects apart from dodgy hacks like this, you don’t need to worry about chasing any references that may exist to the function, unlike ``mock.patch``.
 
 A little special treatment is given to ``instancemethod``, ``classmethod``, and ``staticmethod`` objects to make sure the underlying function is what gets patched and that you don't have to worry about the details.
@@ -116,8 +116,8 @@ be either a function, or a string providing the dotted path to import a
 function.
 
 If the patch is invalid, for example the context lines don’t match,
-``ValueError`` will be raised, with a message that includes all the output from
-the ``patch`` utility.
+``ValueError`` will be raised, with a message that explains why the patch failed
+to apply.
 
 Note that ``patch_text`` will be ``textwrap.dedent()``’ed, but leading
 whitespace will not be removed. Therefore the correct way to include the patch
@@ -158,7 +158,7 @@ An alias for ``patch``, so you can meme it up by calling
 -----------------------------
 
 Unapply the patch ``patch_text`` from the source of function ``func``. This is
-the reverse of ``patch()``\ing it, and calls ``patch --reverse``.
+the reverse of ``patch()``\ing it.
 
 The same error and formatting rules apply as in ``patch()``.
 
@@ -229,7 +229,7 @@ from ``new_source``. If the AST check fails, ``ValueError`` will be raised with
 current/expected source code in the message. In the author's opinion it's
 preferable to call ``patch()`` so your call makes it clear to see what is being
 changed about ``func``, but using ``replace()`` is simpler as you don't have to
-make a patch and there is no subprocess call to the ``patch`` utility.
+make a patch.
 
 Note both ``expected_source`` and ``new_source`` will be
 ``textwrap.dedent()``’ed, so the best way to include their source is with a
