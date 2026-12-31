@@ -2,8 +2,8 @@
 Changelog
 =========
 
-Unreleased
-----------
+4.0.0 (2026-12-31)
+------------------
 
 * Preserve the contents of multi-line strings when patching nested functions and methods.
   Previously, the indentation removed from the function was also removed from its strings, and strings with less indented contents caused an ``IndentationError``.
