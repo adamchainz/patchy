@@ -11,6 +11,11 @@ Unreleased
 
   `PR #639 <https://github.com/adamchainz/patchy/pull/639>`__.
 
+* Avoid evaluating preserved free variables at runtime when a patched function falls off the end of its body.
+  This change fixes ``NameError`` for unbound closure variables and backwards line-number jumps in tracebacks and debuggers.
+
+  `PR #640 <https://github.com/adamchainz/patchy/pull/640>`__.
+
 3.1.0 (2026-08-22)
 ------------------
 

@@ -470,6 +470,62 @@ def test_patch_freevars_remove():
     assert sample() == "Cheese tastes good"
 
 
+def test_patch_freevars_unbound():
+    def make_func(bind: bool) -> Callable[[bool], None]:
+        if bind:
+            val = 1
+
+        def sample(use_val: bool) -> None:
+            if use_val:
+                _ = val
+            x = 2
+            del x
+
+        return sample
+
+    bound = make_func(True)
+    unbound = make_func(False)
+    bound(True)
+    unbound(False)
+
+    patchy.patch(
+        unbound,
+        """\
+        @@ -4,2 +4,2 @@
+        -    x = 2
+        +    x = 3
+             del x
+        """,
+    )
+
+    unbound(False)
+
+
+def test_patch_freevars_line_numbers():
+    val = 1
+
+    def sample() -> None:
+        _ = val
+        x = 2
+        del x
+
+    sample()
+
+    patchy.patch(
+        sample,
+        """\
+        @@ -3,2 +3,2 @@
+        -    x = 2
+        +    x = 3
+             del x
+        """,
+    )
+
+    sample()
+    lines = [line for _, _, line in sample.__code__.co_lines() if line is not None]
+    assert lines == sorted(lines)
+
+
 def test_patch_freevars_nested():
     def free_func(v: str) -> str:
         return v + " on toast"
