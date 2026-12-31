@@ -92,6 +92,40 @@ class temp_patch:
 
             return cast(AnyFunc, async_wrapper)
 
+        if inspect.isgeneratorfunction(decorable):
+
+            @wraps(decorable)
+            def generator_wrapper(*args: Any, **kwargs: Any) -> Any:
+                with self:
+                    return (yield from decorable(*args, **kwargs))
+
+            return cast(AnyFunc, generator_wrapper)
+
+        if inspect.isasyncgenfunction(decorable):
+
+            @wraps(decorable)
+            async def async_generator_wrapper(*args: Any, **kwargs: Any) -> Any:
+                # Async generators do not support "yield from", so forward
+                # sent values, thrown exceptions, and closing by hand.
+                with self:
+                    agen = decorable(*args, **kwargs)
+                    try:
+                        value = await agen.asend(None)
+                        while True:
+                            try:
+                                sent = yield value
+                            except GeneratorExit:
+                                await agen.aclose()
+                                raise
+                            except BaseException as exc:
+                                value = await agen.athrow(exc)
+                            else:
+                                value = await agen.asend(sent)
+                    except StopAsyncIteration:
+                        return
+
+            return cast(AnyFunc, async_generator_wrapper)
+
         @wraps(decorable)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             with self:

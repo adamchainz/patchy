@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 import sys
+from collections.abc import AsyncGenerator, Generator
 from textwrap import dedent
 
 import pytest
@@ -176,3 +177,97 @@ def test_failed_patch_can_be_retried():
             pass  # pragma: no cover
 
     assert sample() == 1234
+
+
+def test_decorator_generator():
+    def sample() -> int:
+        return 3456
+
+    @patchy.temp_patch(
+        sample,
+        """\
+        @@ -1,2 +1,2 @@
+         def sample() -> int:
+        -    return 3456
+        +    return 7890
+        """,
+    )
+    def decorated() -> Generator[int, int, str]:
+        sent = yield sample()
+        yield sample() + sent
+        return "done"
+
+    assert inspect.isgeneratorfunction(decorated)
+    gen = decorated()
+    assert sample() == 3456
+    assert next(gen) == 7890
+    assert gen.send(1) == 7891
+    with pytest.raises(StopIteration) as excinfo:
+        next(gen)
+    assert excinfo.value.value == "done"
+    assert sample() == 3456
+
+    gen = decorated()
+    next(gen)
+    assert sample() == 7890
+    gen.close()
+    assert sample() == 3456
+
+
+def test_decorator_async_generator():
+    def sample() -> int:
+        return 3456
+
+    closed = []
+
+    @patchy.temp_patch(
+        sample,
+        """\
+        @@ -1,2 +1,2 @@
+         def sample() -> int:
+        -    return 3456
+        +    return 7890
+        """,
+    )
+    async def decorated() -> AsyncGenerator[int, int]:
+        try:
+            sent = yield sample()
+            await asyncio.sleep(0)
+            try:
+                yield sample() + sent
+            except KeyError:
+                yield sample() + 2
+        finally:
+            closed.append(sample())
+
+    assert inspect.isasyncgenfunction(decorated)
+
+    async def main() -> None:
+        # Run to completion, with a sent value and a thrown exception
+        agen = decorated()
+        assert sample() == 3456
+        assert await anext(agen) == 7890
+        assert await agen.asend(1) == 7891
+        assert await agen.athrow(KeyError()) == 7892
+        with pytest.raises(StopAsyncIteration):
+            await anext(agen)
+        assert closed == [7890]
+        assert sample() == 3456
+
+        # Close early
+        agen = decorated()
+        await anext(agen)
+        assert sample() == 7890
+        await agen.aclose()
+        assert closed == [7890, 7890]
+        assert sample() == 3456
+
+        # Uncaught exception
+        agen = decorated()
+        await anext(agen)
+        with pytest.raises(ZeroDivisionError):
+            await agen.athrow(ZeroDivisionError())
+        assert closed == [7890, 7890, 7890]
+        assert sample() == 3456
+
+    asyncio.run(main())

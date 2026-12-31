@@ -220,6 +220,11 @@ Decorator example, using the same ``sample`` and ``patch_text``:
 
     print(my_func())  # prints True
 
+The decorator also supports ``async`` functions, generators, and async
+generators. For generators, the patch is applied when iteration starts and
+unapplied when the generator finishes or is closed, so it stays applied while
+the generator is suspended.
+
 Uses of the same ``temp_patch`` object may overlap, such as when a decorated
 function is recursive, or is called concurrently from several threads or async
 tasks. The patch is applied when the first use starts and unapplied when the
