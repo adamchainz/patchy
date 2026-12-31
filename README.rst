@@ -106,6 +106,37 @@ A little special treatment is given to ``instancemethod``, ``classmethod``, and 
 Similarly, for functions wrapped by decorators that use ``functools.wraps()``, the innermost function is patched and the decorators stay in place.
 
 
+Multi-line strings
+------------------
+
+The source of nested functions and methods is dedented before patching, so that it can be compiled on its own.
+The contents of multi-line strings are left unchanged, except for docstrings, which are dedented along with the code.
+Therefore, if a patch includes lines from inside a multi-line string, those lines need their original indentation.
+For example, to patch this method:
+
+.. code-block:: python
+
+    class Greeter:
+        def greet(self):
+            return """
+            Hello
+            """
+
+...the ``return`` line is dedented to four spaces, but the ``Hello`` line keeps its eight:
+
+.. code-block:: python
+
+    patchy.patch(
+        Greeter.greet,
+        """\
+        @@ -2,2 +2,2 @@
+             return \"""
+        -        Hello
+        +        Goodbye
+        """,
+    )
+
+
 API
 ===
 

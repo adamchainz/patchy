@@ -3,8 +3,10 @@ from __future__ import annotations
 import ast
 import inspect
 import linecache
+import tokenize
 from collections.abc import Callable
 from functools import wraps
+from io import StringIO
 from pkgutil import resolve_name
 from textwrap import dedent
 from threading import RLock
@@ -45,8 +47,7 @@ def replace(
         func = cast(Callable[..., Any], resolve_name(func))
     if expected_source is not None:
         expected_source = dedent(expected_source)
-        current_source = _get_source(func)
-        _assert_ast_equal(current_source, expected_source, func.__name__)
+        _assert_ast_equal(func, expected_source)
 
     new_source = dedent(new_source)
     _set_source(func, new_source)
@@ -220,9 +221,70 @@ def _get_source(func: Callable[..., Any]) -> str:
     try:
         return _source_map[real_func]
     except KeyError:
-        source = inspect.getsource(real_func)
-        source = dedent(source)
-        return source
+        return _dedent_source(inspect.getsource(real_func))
+
+
+# Tokens that delimit f-strings (Python 3.12+) and t-strings (Python 3.14+).
+# On older versions, f-strings are plain STRING tokens.
+_STRING_STARTS = {
+    getattr(tokenize, name, None) for name in ("FSTRING_START", "TSTRING_START")
+} - {None}
+_STRING_ENDS = {
+    getattr(tokenize, name, None) for name in ("FSTRING_END", "TSTRING_END")
+} - {None}
+
+
+def _dedent_source(source: str) -> str:
+    """
+    Dedent the source of a function, like textwrap.dedent(), but without
+    changing the contents of multi-line strings. The exception is strings that
+    are whole statements, normally docstrings, which are still dedented.
+    Their values do not affect the function, and patches are likely to include
+    their lines as context.
+    """
+    lines = StringIO(source).readlines()
+    margin = lines[0][: -len(lines[0].lstrip(" \t"))]
+
+    # Find the lines that start inside of a string
+    string_lines: set[int] = set()
+    depth = 0
+    start = 0
+    # Skip comments and blank lines, so that the neighbours of a string show
+    # whether it is a whole statement, even if it has a trailing comment.
+    tokens = [
+        token
+        for token in tokenize.generate_tokens(StringIO(source).readline)
+        if token.type not in (tokenize.COMMENT, tokenize.NL)
+    ]
+    for i, token in enumerate(tokens):
+        if token.type in _STRING_STARTS:
+            if depth == 0:
+                start = token.start[0]
+            depth += 1
+        elif token.type in _STRING_ENDS:
+            depth -= 1
+            if depth == 0:
+                string_lines.update(range(start + 1, token.end[0] + 1))
+        elif token.type == tokenize.STRING:
+            is_statement = (
+                tokens[i - 1].type
+                in (tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT)
+                and tokens[i + 1].type == tokenize.NEWLINE
+            )
+            if not is_statement:
+                string_lines.update(range(token.start[0] + 1, token.end[0] + 1))
+
+    result = []
+    for number, line in enumerate(lines, start=1):
+        if number not in string_lines:
+            if line.startswith(margin) and not line.isspace():
+                line = line.removeprefix(margin)
+            else:
+                # Blank lines, plus comments, continuation lines, and docstring
+                # lines that are indented less than the function.
+                line = line.lstrip(" \t")
+        result.append(line)
+    return "".join(result)
 
 
 def _class_name(func: Callable[..., Any]) -> str | None:
@@ -474,13 +536,27 @@ def _get_real_func(func: Callable[..., Any]) -> Callable[..., Any]:
         return func
 
 
-def _assert_ast_equal(current_source: str, expected_source: str, name: str) -> None:
-    current_ast = ast.parse(current_source)
-    expected_ast = ast.parse(expected_source)
-    if ast.dump(current_ast) != ast.dump(expected_ast):
-        msg = (
-            f"The code of '{name}' has changed from expected.\n"
-            f"The current code is:\n{current_source}\n"
-            f"The expected code is:\n{expected_source}"
-        )
-        raise ValueError(msg)
+def _assert_ast_equal(func: Callable[..., Any], expected_source: str) -> None:
+    current_source = _get_source(func)
+    expected = ast.dump(ast.parse(expected_source))
+    if ast.dump(ast.parse(current_source)) == expected:
+        return
+
+    # Also accept multi-line strings that are dedented along with the code, as
+    # happens when the expected source is itself in an indented string.
+    real_func = _get_real_func(func)
+    if real_func not in _source_map:
+        try:
+            dedented = ast.parse(dedent(inspect.getsource(real_func)))
+        except IndentationError:
+            pass
+        else:
+            if ast.dump(dedented) == expected:
+                return
+
+    msg = (
+        f"The code of '{func.__name__}' has changed from expected.\n"
+        f"The current code is:\n{current_source}\n"
+        f"The expected code is:\n{expected_source}"
+    )
+    raise ValueError(msg)

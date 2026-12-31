@@ -187,3 +187,81 @@ def test_replace_by_path(tmp_path):
         sys.path.pop(0)
 
     assert Foo().sample() == 2
+
+
+def test_replace_multiline_string_expected():
+    """
+    Multi-line strings in the expected source may be exact, or dedented along
+    with the code.
+    """
+
+    class Artist:
+        def method(self) -> str:
+            return """
+            Chalk"""
+
+        def method2(self) -> str:
+            return """
+            Chalk"""
+
+    assert Artist().method() == Artist().method2() == "\n            Chalk"
+
+    patchy.replace(
+        Artist.method,
+        'def method(self) -> str:\n    return """\n            Chalk"""\n',
+        "def method(self) -> str:\n    return 'Cheese'\n",
+    )
+    assert Artist().method() == "Cheese"
+
+    patchy.replace(
+        Artist.method2,
+        """\
+        def method2(self) -> str:
+            return \"""
+            Chalk\"""
+        """,
+        "def method2(self) -> str:\n    return 'Cheese'\n",
+    )
+    assert Artist().method2() == "Cheese"
+
+
+def test_replace_multiline_string_unindented_mismatch():
+    class Artist:
+        def method(self) -> str:
+            return """
+Chalk"""
+
+    assert Artist().method() == "\nChalk"
+
+    with pytest.raises(ValueError, match="has changed from expected"):
+        patchy.replace(
+            Artist.method,
+            "def method(self) -> str:\n    return 'Chalk'\n",
+            "def method(self) -> str:\n    return 'Cheese'\n",
+        )
+
+
+def test_replace_mismatch_after_patch():
+    def sample() -> int:
+        return 1
+
+    assert sample() == 1
+
+    patchy.patch(
+        sample,
+        """\
+        @@ -1,2 +1,2 @@
+         def sample() -> int:
+        -    return 1
+        +    return 2
+        """,
+    )
+
+    with pytest.raises(ValueError, match="has changed from expected"):
+        patchy.replace(
+            sample,
+            "def sample() -> int:\n    return 1\n",
+            "def sample() -> int:\n    return 3\n",
+        )
+
+    assert sample() == 2
