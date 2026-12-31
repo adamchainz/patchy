@@ -4,7 +4,9 @@ import inspect
 import linecache
 import sys
 import traceback
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
+from functools import wraps
 from textwrap import dedent
 
 import pytest
@@ -1504,3 +1506,91 @@ def test_traceback_shows_patched_source():
         formatted = traceback.format_exc()
 
     assert 'raise ValueError("patched")' in formatted
+
+
+def test_patch_wraps_decorator():
+    """The wrapped function is patched, and its decorators still apply."""
+
+    def shout(fn: Callable[..., str]) -> Callable[..., str]:
+        @wraps(fn)
+        def wrapper(*args: str, **kwargs: str) -> str:
+            return fn(*args, **kwargs).upper()
+
+        return wrapper
+
+    suffix = "!"
+
+    @shout
+    @shout
+    def sample(filling: str = "Chalk") -> str:
+        return filling + suffix
+
+    assert sample() == "CHALK!"
+
+    patch_text = """\
+        @@ -3,2 +3,2 @@
+         def sample(filling: str = "Chalk") -> str:
+        -    return filling + suffix
+        +    return filling + " on toast" + suffix
+        """
+    patchy.patch(sample, patch_text)
+
+    assert sample() == "CHALK ON TOAST!"
+    assert sample("Cheese") == "CHEESE ON TOAST!"
+
+    patchy.unpatch(sample, patch_text)
+
+    assert sample() == "CHALK!"
+
+
+def test_patch_wraps_decorator_method():
+    def shout(fn: Callable[..., str]) -> Callable[..., str]:
+        @wraps(fn)
+        def wrapper(*args: object) -> str:
+            return fn(*args).upper()
+
+        return wrapper
+
+    class Artist:
+        @shout
+        def method(self) -> str:
+            return "Chalk"
+
+    artist = Artist()
+    assert artist.method() == "CHALK"
+
+    patchy.patch(
+        artist.method,
+        """\
+        @@ -2,2 +2,2 @@
+         def method(self) -> str:
+        -    return "Chalk"
+        +    return "Cheese"
+        """,
+    )
+
+    assert artist.method() == "CHEESE"
+
+
+def test_patch_contextmanager():
+    """The decorator's wrapper lives in a module with different globals."""
+
+    @contextmanager
+    def sample() -> Generator[str]:
+        yield __name__
+
+    with sample() as value:
+        assert value == __name__
+
+    patchy.patch(
+        sample,
+        """\
+        @@ -2,2 +2,2 @@
+         def sample() -> Generator[str]:
+        -    yield __name__
+        +    yield __name__ + "!"
+        """,
+    )
+
+    with sample() as value:
+        assert value == __name__ + "!"

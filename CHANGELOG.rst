@@ -36,6 +36,11 @@ Unreleased
 
   `PR #645 <https://github.com/adamchainz/patchy/pull/645>`__.
 
+* Fix patching functions wrapped by decorators that use ``functools.wraps()``.
+  The original function is now patched, rather than the decorator’s wrapper having its code replaced, which dropped the decorator’s behaviour.
+
+  `PR #646 <https://github.com/adamchainz/patchy/pull/646>`__.
+
 3.1.0 (2026-08-22)
 ------------------
 

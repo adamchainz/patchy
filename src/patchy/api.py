@@ -174,7 +174,7 @@ def _get_source(func: Callable[..., Any]) -> str:
     try:
         return _source_map[real_func]
     except KeyError:
-        source = inspect.getsource(func)
+        source = inspect.getsource(real_func)
         source = dedent(source)
         return source
 
@@ -200,13 +200,13 @@ def _mangle_name(class_name: str, name: str) -> str:
 
 def _set_source(func: Callable[..., Any], func_source: str) -> None:
     # Fetch the actual function we are changing
-    real_func = _get_real_func(func)
+    func = _get_real_func(func)
     # Figure out any future headers that may be required
-    feature_flags = real_func.__code__.co_flags & FEATURE_MASK
+    feature_flags = func.__code__.co_flags & FEATURE_MASK
     # Compile with a per-function virtual filename, under which the patched
     # source is stored in linecache below. Line numbers relative to the
     # patched source then match, so tools show the right lines.
-    filename = f"<patchy: {real_func.__module__}.{real_func.__qualname__}>"
+    filename = f"<patchy: {func.__module__}.{func.__qualname__}>"
 
     class_name = _class_name(func)
 
@@ -370,10 +370,10 @@ def _set_source(func: Callable[..., Any], func_source: str) -> None:
     new_func = localz["__patchy_freevars__"]()
 
     # Put the new Code object in place
-    real_func.__code__ = new_func.__code__
+    func.__code__ = new_func.__code__
     # Store the modified source. This used to be attached to the function but
     # that is a bit naughty
-    _source_map[real_func] = func_source
+    _source_map[func] = func_source
     # Store the modified source in linecache, under the virtual filename, so
     # tools that read source through it, like tracebacks, pdb, and
     # inspect.getsource(), show it. Done the same way as doctest and timeit.
@@ -391,7 +391,12 @@ def _get_real_func(func: Callable[..., Any]) -> Callable[..., Any]:
     Duplicates some of the logic implicit in inspect.getsource(). Basically
     some function-esque things, such as classmethods, aren't functions but we
     can peel back the layers to the underlying function very easily.
+
+    Like inspect.getsource(), follow the __wrapped__ attributes set by
+    functools.wraps(), so that the function changed is the one that the source
+    came from, rather than a decorator's wrapper around it.
     """
+    func = cast(Callable[..., Any], inspect.unwrap(func))
     if inspect.ismethod(func):
         return func.__func__
     else:
