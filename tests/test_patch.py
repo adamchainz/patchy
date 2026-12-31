@@ -861,6 +861,88 @@ def test_patch_staticmethod_twice():
     assert Doge.bark() == "Wowowow"
 
 
+def test_patch_property():
+    class Artist:
+        @property
+        def medium(self) -> str:
+            return "Chalk"
+
+    assert Artist().medium == "Chalk"
+    fget = Artist.medium.fget  # type: ignore [attr-defined]
+    assert fget is not None
+
+    patchy.patch(
+        fget,
+        """\
+        @@ -1,3 +1,3 @@
+         @property
+         def medium(self) -> str:
+        -    return "Chalk"
+        +    return "Cheese"
+        """,
+    )
+
+    assert Artist().medium == "Cheese"
+
+
+def test_patch_decorator_not_reexecuted():
+    calls = 0
+
+    def register(fn: Callable[[], str]) -> Callable[[], str]:
+        nonlocal calls
+        calls += 1
+        return fn
+
+    @register
+    def sample() -> str:
+        return "Chalk"
+
+    assert calls == 1
+    assert sample() == "Chalk"
+
+    patchy.patch(
+        sample,
+        """\
+        @@ -1,3 +1,3 @@
+         @register
+         def sample() -> str:
+        -    return "Chalk"
+        +    return "Cheese"
+        """,
+    )
+
+    assert calls == 1
+    assert sample() == "Cheese"
+
+
+def test_patch_wrapped_decorator():
+    def shout(fn: Callable[[], str]) -> Callable[[], str]:
+        def wrapper() -> str:
+            return fn().upper()
+
+        wrapper.__wrapped__ = fn  # type: ignore [attr-defined]
+        return wrapper
+
+    @shout
+    def sample() -> str:
+        return "Chalk"
+
+    assert sample() == "CHALK"
+
+    patchy.patch(
+        sample.__wrapped__,  # type: ignore [attr-defined]
+        """\
+        @@ -1,3 +1,3 @@
+         @shout
+         def sample() -> str:
+        -    return "Chalk"
+        +    return "Cheese"
+        """,
+    )
+
+    assert sample() == "CHEESE"
+
+
 def test_patch_closure_use_function():
     DEFAULT_MEDIUM = "Chalk"
 

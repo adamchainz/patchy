@@ -16,6 +16,10 @@ Unreleased
 
   `PR #640 <https://github.com/adamchainz/patchy/pull/640>`__.
 
+* Strip decorators before recompiling patched functions so decorators are not re-executed at patch time, fixing patching of ``@property`` getters, wrapped functions, and functions with side-effecting or locally-scoped decorators.
+
+  `PR #641 <https://github.com/adamchainz/patchy/pull/641>`__.
+
 3.1.0 (2026-08-22)
 ------------------
 
