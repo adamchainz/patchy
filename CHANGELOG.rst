@@ -54,7 +54,7 @@ Unreleased
 * Support decorating generator and async generator functions with ``temp_patch()``.
   Previously, the patch was unapplied before the generator’s body ran.
 
-  `PR #649 <https://github.com/adamchainz/patchy/pull/>`__.
+  `PR #649 <https://github.com/adamchainz/patchy/pull/649>`__.
 
 3.1.0 (2026-08-22)
 ------------------
