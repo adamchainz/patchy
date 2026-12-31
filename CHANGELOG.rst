@@ -7,6 +7,8 @@ Unreleased
 
 * Drop Python 3.10 support.
 
+  `PR #625 <https://github.com/adamchainz/patchy/pull/625>`__.
+
 * Support passing a dotted path string as ``func`` to ``replace()``, matching the documentation and ``patch()`` / ``unpatch()`` / ``temp_patch()``.
 
   `PR #639 <https://github.com/adamchainz/patchy/pull/639>`__.
