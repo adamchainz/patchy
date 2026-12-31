@@ -20,6 +20,10 @@ Unreleased
 
   `PR #641 <https://github.com/adamchainz/patchy/pull/641>`__.
 
+* Strip parameter and return type annotations before recompiling patched functions, fixing ``NameError`` on Python < 3.14 without ``from __future__ import annotations`` when annotations reference class attributes or enclosing function locals.
+
+  `PR #642 <https://github.com/adamchainz/patchy/pull/642>`__.
+
 3.1.0 (2026-08-22)
 ------------------
 
